@@ -8,7 +8,7 @@ namespace ScreenDriver.Controller.Commands;
 /// <summary>
 /// Base type for all commands that can be sent to the screen.
 /// </summary>
-public abstract record ScreenCommand
+public closed record ScreenCommand
 {
     public abstract void Execute(ScreenDevice device);
 };

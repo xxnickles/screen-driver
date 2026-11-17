@@ -237,24 +237,13 @@ public record RamSpeedWidget : Widget
 
         try
         {
-            var psi = new ProcessStartInfo("udevadm")
-            {
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-            };
-            foreach (var arg in new[] { "info", "--query=property", "--path=/sys/class/dmi/id" })
-                psi.ArgumentList.Add(arg);
+            // Kills the child and throws TimeoutException past the timeout.
+            var output = Process.RunAndCaptureText(
+                "udevadm",
+                ["info", "--query=property", "--path=/sys/class/dmi/id"],
+                TimeSpan.FromSeconds(2));
 
-            using var process = Process.Start(psi)
-                ?? throw new InvalidOperationException("udevadm failed to start");
-            var output = process.StandardOutput.ReadToEndAsync();
-            if (!process.WaitForExit(TimeSpan.FromSeconds(2)))
-            {
-                process.Kill();
-                throw new TimeoutException("udevadm timed out");
-            }
-
-            foreach (var line in output.Result.Split('\n'))
+            foreach (var line in output.StandardOutput.Split('\n'))
             {
                 if (!line.StartsWith("MEMORY_DEVICE_")) continue;
 

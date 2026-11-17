@@ -20,7 +20,7 @@ public class LogPanel
                 {
                     Error => ("[ERR]", "red"),
                     Warning => ("[WRN]", "yellow"),
-                    _ => ("[INF]", "grey"),
+                    Info => ("[INF]", "grey"),
                 };
                 var source = Markup.Escape(e.Source);
                 var message = Markup.Escape(e.Message);
