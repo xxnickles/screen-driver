@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -42,8 +43,8 @@ public record GpuMemoryBarWidget : Widget
         if (_totalPath is null || _usedPath is null)
             return (0, 0, 0);
 
-        var totalBytes = long.Parse(File.ReadAllText(_totalPath).Trim());
-        var usedBytes = long.Parse(File.ReadAllText(_usedPath).Trim());
+        var totalBytes = long.Parse(File.ReadAllText(_totalPath).Trim(), CultureInfo.InvariantCulture);
+        var usedBytes = long.Parse(File.ReadAllText(_usedPath).Trim(), CultureInfo.InvariantCulture);
 
         if (totalBytes == 0)
             return (0, 0, 0);

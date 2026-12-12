@@ -83,7 +83,7 @@ public record DiskWidget : Widget
             var device = parts[0];
             var mountPoint = parts[1];
 
-            if (!device.StartsWith("/dev/")) continue;
+            if (!device.StartsWith("/dev/", StringComparison.Ordinal)) continue;
             if (!seen.Add(device)) continue;
 
             try
@@ -113,7 +113,7 @@ public record DiskWidget : Widget
 
         var devName = Path.GetFileName(device);
 
-        if (devName.StartsWith("nvme"))
+        if (devName.StartsWith("nvme", StringComparison.Ordinal))
             return "NVMe";
 
         sataIndex++;

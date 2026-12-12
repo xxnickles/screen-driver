@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -28,7 +29,7 @@ public record ClockWidget : ScheduledWidget
         using var bitmap = _backgroundSlice.Copy();
         using var canvas = new SKCanvas(bitmap);
 
-        var text = DateTime.Now.ToString("HH:mm");
+        var text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
         var y = RenderHelpers.GetAscent(_typeface, _fontSize);
         RenderHelpers.DrawText(canvas, text, _typeface, _fontSize, _color,
             Zone.Width / 2f, y);

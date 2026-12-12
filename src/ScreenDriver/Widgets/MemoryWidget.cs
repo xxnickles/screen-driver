@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -40,9 +41,9 @@ public record MemoryBarWidget : Widget
 
         foreach (var line in File.ReadLines("/proc/meminfo"))
         {
-            if (line.StartsWith("MemTotal:"))
+            if (line.StartsWith("MemTotal:", StringComparison.Ordinal))
                 totalKb = ParseKb(line);
-            else if (line.StartsWith("MemAvailable:"))
+            else if (line.StartsWith("MemAvailable:", StringComparison.Ordinal))
                 availableKb = ParseKb(line);
 
             if (totalKb > 0 && availableKb > 0)
@@ -61,7 +62,7 @@ public record MemoryBarWidget : Widget
     private static long ParseKb(string line)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return long.Parse(parts[1]);
+        return long.Parse(parts[1], CultureInfo.InvariantCulture);
     }
 }
 
@@ -245,7 +246,7 @@ public record RamSpeedWidget : Widget
 
             foreach (var line in output.StandardOutput.Split('\n'))
             {
-                if (!line.StartsWith("MEMORY_DEVICE_")) continue;
+                if (!line.StartsWith("MEMORY_DEVICE_", StringComparison.Ordinal)) continue;
 
                 var eq = line.IndexOf('=');
                 if (eq < 0 || !line.AsSpan(0, eq).EndsWith("_CONFIGURED_SPEED_MTS")) continue;

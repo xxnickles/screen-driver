@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -91,11 +92,11 @@ public record NetworkWidget : Widget
         foreach (var line in File.ReadLines("/proc/net/dev"))
         {
             var trimmed = line.Trim();
-            if (!trimmed.StartsWith(iface + ":")) continue;
+            if (!trimmed.StartsWith(iface + ":", StringComparison.Ordinal)) continue;
 
             var parts = trimmed[(iface.Length + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var rxBytes = long.Parse(parts[0]);
-            var txBytes = long.Parse(parts[8]);
+            var rxBytes = long.Parse(parts[0], CultureInfo.InvariantCulture);
+            var txBytes = long.Parse(parts[8], CultureInfo.InvariantCulture);
             return (rxBytes, txBytes);
         }
 

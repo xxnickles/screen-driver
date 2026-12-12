@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -28,7 +29,7 @@ public record DateWidget : ScheduledWidget
         using var bitmap = _backgroundSlice.Copy();
         using var canvas = new SKCanvas(bitmap);
 
-        var text = DateTime.Now.ToString("MM/dd/yyyy");
+        var text = DateTime.Now.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
         var y = RenderHelpers.GetAscent(_typeface, _fontSize);
         RenderHelpers.DrawText(canvas, text, _typeface, _fontSize, _color,
             Zone.Width / 2f, y);

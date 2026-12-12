@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Controller.Events;
 using Spectre.Console;
 
@@ -15,7 +16,7 @@ public class LogPanel
         {
             await foreach (var e in bus.ReadAllAsync(ct))
             {
-                var timestamp = DateTime.Now.ToString("HH:mm:ss");
+                var timestamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                 var (prefix, color) = e switch
                 {
                     Error => ("[ERR]", "red"),

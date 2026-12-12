@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -51,7 +52,7 @@ public record GpuUsageWidget : Widget
         try
         {
             var text = File.ReadAllText(_usagePath).Trim();
-            return int.Parse(text);
+            return int.Parse(text, CultureInfo.InvariantCulture);
         }
         catch (Exception ex)
         {
@@ -126,7 +127,7 @@ public record GpuTempWidget : Widget
         try
         {
             var text = File.ReadAllText(_tempPath).Trim();
-            return int.Parse(text) / 1000;
+            return int.Parse(text, CultureInfo.InvariantCulture) / 1000;
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ScreenDriver.Rendering;
 using SkiaSharp;
 
@@ -48,14 +49,14 @@ public record CpuUsageWidget : Widget
         var line = File.ReadLines("/proc/stat").First();
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        var user = long.Parse(parts[1]);
-        var nice = long.Parse(parts[2]);
-        var system = long.Parse(parts[3]);
-        var idle = long.Parse(parts[4]);
-        var iowait = long.Parse(parts[5]);
-        var irq = long.Parse(parts[6]);
-        var softirq = long.Parse(parts[7]);
-        var steal = long.Parse(parts[8]);
+        var user = long.Parse(parts[1], CultureInfo.InvariantCulture);
+        var nice = long.Parse(parts[2], CultureInfo.InvariantCulture);
+        var system = long.Parse(parts[3], CultureInfo.InvariantCulture);
+        var idle = long.Parse(parts[4], CultureInfo.InvariantCulture);
+        var iowait = long.Parse(parts[5], CultureInfo.InvariantCulture);
+        var irq = long.Parse(parts[6], CultureInfo.InvariantCulture);
+        var softirq = long.Parse(parts[7], CultureInfo.InvariantCulture);
+        var steal = long.Parse(parts[8], CultureInfo.InvariantCulture);
 
         var totalIdle = idle + iowait;
         var total = user + nice + system + totalIdle + irq + softirq + steal;
@@ -119,7 +120,7 @@ public record CpuTempWidget : Widget
         try
         {
             var text = File.ReadAllText(path).Trim();
-            return int.Parse(text) / 1000;
+            return int.Parse(text, CultureInfo.InvariantCulture) / 1000;
         }
         catch (Exception ex)
         {
