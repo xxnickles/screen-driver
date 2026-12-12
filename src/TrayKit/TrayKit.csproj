@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TrayKit.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AdditionalFiles Include="DBus/Handlers/*.xml" Namespace="TrayKit.DBus" DBusGeneratorMode="Handler" />
     <AdditionalFiles Include="DBus/Proxies/*.xml" Namespace="TrayKit.DBus" DBusGeneratorMode="Proxy" />
   </ItemGroup>
