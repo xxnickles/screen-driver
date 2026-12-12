@@ -64,7 +64,7 @@ internal sealed class MenuHandler(DBusConnection connection)
     {
         var (layout, _) = Snapshot();
         return new(ids
-            .Where(id => layout.TryGetNode(id, out _))
+            .Where(id => layout.NodeAt(id) is not null)
             .Select(id => (id, Properties(layout, id, propertyNames)))
             .ToArray());
     }
@@ -72,7 +72,7 @@ internal sealed class MenuHandler(DBusConnection connection)
     public ValueTask<VariantValue> GetPropertyAsync(int id, string name)
     {
         var (layout, _) = Snapshot();
-        if (layout.TryGetNode(id, out var node) && Describe(node).TryGetValue(name, out var value))
+        if (layout.NodeAt(id) is { } node && Describe(node).TryGetValue(name, out var value))
             return new(value);
         throw new DBusErrorReplyException("org.freedesktop.DBus.Error.InvalidArgs", $"No property '{name}' on menu item {id}.");
     }
@@ -104,13 +104,12 @@ internal sealed class MenuHandler(DBusConnection connection)
     {
         if (eventId != "clicked")
             return;
-        if (Snapshot().Layout.TryGetHandler(id, out var onClick))
-            onClick();
+        Snapshot().Layout.HandlerAt(id)?.Invoke();
     }
 
     private static Dictionary<string, VariantValue> Properties(MenuLayout layout, int id, string[] names)
     {
-        if (!layout.TryGetNode(id, out var node))
+        if (layout.NodeAt(id) is not { } node)
             return [];
         var all = Describe(node);
         return names.Length == 0 ? all : all.Where(p => names.Contains(p.Key)).ToDictionary();

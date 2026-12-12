@@ -34,17 +34,12 @@ internal sealed class MenuLayout
         return new MenuLayout([.. nodes], [.. children], handlers);
     }
 
-    public bool TryGetNode(int id, out MenuNode node)
-    {
-        var found = id >= 0 && id < _nodes.Length;
-        node = found ? _nodes[id] : null!;
-        return found;
-    }
+    public MenuNode? NodeAt(int id) => id >= 0 && id < _nodes.Length ? _nodes[id] : null;
 
     /// <summary>Child ids of <paramref name="id"/>; empty for unknown ids.</summary>
     public ReadOnlySpan<int> ChildrenOf(int id) => id >= 0 && id < _children.Length ? _children[id] : [];
 
-    public bool TryGetHandler(int id, out Action onClick) => _handlers.TryGetValue(id, out onClick!);
+    public Action? HandlerAt(int id) => _handlers.GetValueOrDefault(id);
 
     /// <summary>True when the host would render both layouts identically; click handlers are ignored.</summary>
     public bool LooksLike(MenuLayout other)
