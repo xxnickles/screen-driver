@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ScreenDriver/ScreenDriver.csproj" />
+    <Project Path="src/TrayKit/TrayKit.csproj" />
   </Folder>
   <Folder Name="/SolutionItems/">
     <File Path="README.md" />
