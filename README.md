@@ -73,11 +73,15 @@ chmod +x install.sh
 ./install.sh
 ```
 
-This publishes a self-contained binary, copies it to `~/.local/share/screenctl/`, and creates a symlink at `~/.local/bin/screenctl`. Then just run:
+This publishes a self-contained binary and installs:
 
-```bash
-screenctl
-```
+| What | Where |
+|---|---|
+| Binary, native libraries, `themes/`, `icons/` | `~/.local/share/screenctl/` |
+| `screenctl` symlink | `~/.local/bin/` |
+| Launcher entry (app menu, KRunner) | `~/.local/share/applications/screenctl.desktop` |
+
+Then run `screenctl` from a terminal (logs to stdout), or launch **ScreenDriver** from the application menu. There is no autostart. To start it at login, add the launcher entry under System Settings → Autostart. Re-run `./install.sh` to upgrade; restart a running instance afterwards.
 
 ## Project Structure
 
