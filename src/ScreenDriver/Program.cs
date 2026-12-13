@@ -48,7 +48,7 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
-await controller.StartAsync(cts.Token);
+controller.Start(cts.Token);
 
 await ScreenDriverApp.Run(controller, registry, bus, cts.Token);
 

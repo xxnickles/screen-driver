@@ -22,6 +22,7 @@ public sealed class ScreenController : IAsyncDisposable
     private CancellationTokenSource? _cts;
     private ScreenDevice? _device;
     private volatile bool _reconnecting;
+    private volatile Task _connectTask = Task.CompletedTask;
     private readonly Lock _stateLock = new();
     private volatile ScreenState _state;
     private readonly Dictionary<ScreenLayoutMode, string> _lastThemePerLayout = new();
@@ -79,20 +80,14 @@ public sealed class ScreenController : IAsyncDisposable
         EnqueueCommand(new TurnOffScreenCommand());
     }
 
-    /// <summary>
-    /// Connects to the screen (polling if not found), initializes, and starts
-    /// the command queue and widget scheduler.
-    /// </summary>
-    public async Task StartAsync(CancellationToken ct = default)
+    /// <summary>Starts the command queue and connects in the background; returns without waiting for the screen.</summary>
+    public void Start(CancellationToken ct = default)
     {
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-
-        await Connect(_cts.Token);
-
         _commandQueue.Start(_cts.Token);
-        _scheduler.Start(_cts.Token);
 
-        _bus.Publish(new Info("Controller", "Widgets running."));
+        _reconnecting = true;
+        _connectTask = ConnectAndRun(_cts.Token);
     }
 
     public async Task Stop()
@@ -100,6 +95,7 @@ public sealed class ScreenController : IAsyncDisposable
         if (_cts is null) return;
 
         await _cts.CancelAsync();
+        await _connectTask;
         await _scheduler.Stop();
         await _commandQueue.StopAsync();
 
@@ -125,14 +121,18 @@ public sealed class ScreenController : IAsyncDisposable
     public async ValueTask DisposeAsync() => await Stop();
 
     /// <summary>
-    /// Changes the screen orientation. If the active theme doesn't support the
-    /// target layout mode, publishes an error and fills the screen black.
-    /// Otherwise stops the scheduler, sends the orientation command, rebuilds
-    /// the theme, and restarts the scheduler.
+    /// Changes the screen orientation and switches to the target layout's last-used or preferred theme.
+    /// Ignored while disconnected.
     /// </summary>
     public async Task SetOrientation(ScreenOrientation orientation)
     {
         if (_cts is null) return;
+
+        if (_state.Connection is Disconnected)
+        {
+            _bus.Publish(new Warning("Controller", "Screen disconnected; orientation unchanged."));
+            return;
+        }
 
         if (orientation == _state.Settings.Orientation)
         {
@@ -166,11 +166,17 @@ public sealed class ScreenController : IAsyncDisposable
 
     /// <summary>
     /// Hot-swaps the active theme. Stops the scheduler, builds the new theme,
-    /// clears the screen, and restarts the scheduler. Device connection stays alive.
+    /// clears the screen, and restarts the scheduler. Ignored while disconnected.
     /// </summary>
     public async Task SwapTheme(string name)
     {
         if (_cts is null) return;
+
+        if (_state.Connection is Disconnected)
+        {
+            _bus.Publish(new Warning("Controller", "Screen disconnected; theme unchanged."));
+            return;
+        }
 
         Theme theme;
         try
@@ -220,12 +226,13 @@ public sealed class ScreenController : IAsyncDisposable
     }
 
     /// <summary>
-    /// Polls for the screen until found, then opens and initializes it.
+    /// Polls for the screen until found, then opens and initializes it. Throws on cancellation.
     /// </summary>
     private async Task Connect(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        while (true)
         {
+            ct.ThrowIfCancellationRequested();
             var port = _fixedPort ?? DeviceScanner.FindScreen();
 
             if (port is not null)
@@ -236,7 +243,6 @@ public sealed class ScreenController : IAsyncDisposable
                     var sizeId = device.Initialize();
                     _bus.Publish(new Info("Controller", $"Screen connected on {port} (size ID: 0x{sizeId:X2})"));
 
-                    device.SetBrightness(0);
                     device.SetOrientation(_state.Settings.Orientation);
                     device.FillScreen(0, 0, 0);
 
@@ -276,20 +282,20 @@ public sealed class ScreenController : IAsyncDisposable
         _device = null;
         UpdateState(s => s with { Connection = new Disconnected() });
 
-        // Fire-and-forget reconnect loop
-        _ = Reconnect(_cts?.Token ?? CancellationToken.None);
+        _connectTask = ConnectAndRun(_cts?.Token ?? CancellationToken.None);
     }
 
-    private async Task Reconnect(CancellationToken ct)
+    /// <summary>Connects (polling until found), re-applies settings, and starts the widgets.</summary>
+    private async Task ConnectAndRun(CancellationToken ct)
     {
         try
         {
             await _scheduler.Stop();
-            // Loops until the screen is connected or the app shutdown
             await Connect(ct);
+            ReapplySettings();
 
-            _bus.Publish(new Info("Controller", "Screen reconnected. Restarting scheduler."));
             _scheduler.Start(ct);
+            _bus.Publish(new Info("Controller", "Widgets running."));
         }
         catch (OperationCanceledException)
         {
@@ -299,5 +305,14 @@ public sealed class ScreenController : IAsyncDisposable
         {
             _reconnecting = false;
         }
+    }
+
+    /// <summary>Queues brightness and on/off; must run after the device is assigned so later commands queue behind these.</summary>
+    private void ReapplySettings()
+    {
+        var settings = _state.Settings;
+        EnqueueCommand(new SetBrightnessCommand(settings.Brightness));
+        // On/off last: untested whether SET_BRIGHTNESS re-enables a backlight that is off.
+        EnqueueCommand(settings.ScreenOn ? new TurnOnScreenCommand() : new TurnOffScreenCommand());
     }
 }
