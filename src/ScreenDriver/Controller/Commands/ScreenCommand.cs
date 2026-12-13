@@ -47,17 +47,17 @@ public record SetOrientationCommand(ScreenOrientation Orientation) : NotifiableC
 }
 
 /// <summary>
-/// Sets the backlight brightness. 0 = max, 255 = dark.
+/// Sets the backlight brightness.
 /// </summary>
-public record SetBrightnessCommand(byte Level) : NotifiableCommand
+public record SetBrightnessCommand(Brightness Brightness) : NotifiableCommand
 {
     public override void Execute(ScreenDevice device)
     {
-        device.SetBrightness(Level);
+        device.SetBrightness(Brightness.ToDeviceLevel());
     }
 
     public override Event Event { get; } = new Info(nameof(ScreenCommandQueue),
-        $"Dispatched command brightness with value: {Level}");
+        $"Dispatched command brightness with value: {Brightness.Percent}%");
 }
 
 /// <summary>

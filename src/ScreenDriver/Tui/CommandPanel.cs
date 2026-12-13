@@ -101,7 +101,7 @@ public class CommandPanel(ScreenController controller, ThemeRegistry registry)
                 .Title("[blue]Select Screen Brightness[/]")
                 .AddChoices(Constants.BrightnessOptions.Keys));
 
-        controller.SetBrightness(Constants.BrightnessOptions[choice]);
+        controller.SetBrightness(Brightness.FromPercent(Constants.BrightnessOptions[choice]));
         AnsiConsole.MarkupLine($"[green]Brightness set to {choice}.[/]");
     }
 }
