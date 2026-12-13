@@ -1,16 +1,18 @@
 # ScreenDriver
 
-A .NET 10 driver for the QinHeng Electronics UsbMonitor 3.5" (Revision A protocol) on Linux. Sends graphics to a 320x480 USB screen over serial, targeting IoT-style system monitoring displays.
+A .NET 11 driver for the QinHeng Electronics UsbMonitor 3.5" (Revision A protocol) on Linux. Sends graphics to a 320x480 USB screen over serial, targeting IoT-style system monitoring displays, and runs as a KDE Plasma tray app.
 
 ## Features
 
 - System monitoring widgets: CPU, GPU, memory, disk, network, clock, date, and background
-- Two built-in themes with hot-swap support — switch themes without reconnecting the device
+- Three built-in themes — `band-maid` and `static` (landscape), `eva` (portrait) — hot-swapped without reconnecting the device
 - KDE Plasma tray icon showing connected, off or disconnected
   - Menu: screen on/off, brightness presets, orientation, theme switching, quit
   - Scroll over the icon to adjust brightness in 5% steps; middle-click toggles the screen
   - Notifications when the screen connects or disconnects; auto-reconnects when replugged
-- Logs to stdout; Ctrl+C or the tray's Quit turns the screen off and exits
+- Starts without the screen and connects when it appears; brightness and on/off are restored after a reconnect
+- Logs to stdout; Quit, Ctrl+C, SIGTERM or closing the terminal turns the screen off and exits
+- Single instance per user (lock file in `$XDG_RUNTIME_DIR`)
 
 ## Hardware
 
@@ -19,6 +21,9 @@ A .NET 10 driver for the QinHeng Electronics UsbMonitor 3.5" (Revision A protoco
 - **Device node:** `/dev/ttyACM0`
 
 ## Prerequisites
+
+- .NET 11 SDK
+- KDE Plasma session for the tray icon (StatusNotifierItem over the D-Bus session bus). Without one, the app logs the error and keeps driving the screen; quit with Ctrl+C.
 
 ### Linux serial port access
 
@@ -48,6 +53,9 @@ dotnet run --project src/ScreenDriver
 
 # Run with a specific port
 dotnet run --project src/ScreenDriver -- /dev/ttyACM1
+
+# Test
+dotnet test
 
 # Publish self-contained single-file binary
 dotnet publish src/ScreenDriver -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -o ./publish
@@ -84,6 +92,8 @@ src/ScreenDriver/
 ├── ConsoleLog.cs
 └── Program.cs
 src/TrayKit/      — KDE tray library (StatusNotifierItem, dbusmenu, notifications over D-Bus)
+tests/            — xUnit v3 tests (ScreenDriver.Tests, TrayKit.Tests)
+themes/           — Theme assets (images, fonts), copied to the build output
 ```
 
 ## Documentation
@@ -91,6 +101,8 @@ src/TrayKit/      — KDE tray library (StatusNotifierItem, dbusmenu, notificati
 - [`docs/revision-a-protocol.md`](docs/revision-a-protocol.md) — Full protocol reference (commands, byte layout, image transfer)
 - [`docs/usb-screen-discovery.md`](docs/usb-screen-discovery.md) — How to identify the screen on Linux
 - [`docs/bitwise-encoding-guide.md`](docs/bitwise-encoding-guide.md) — Visual guide to the bitwise encoding used in the protocol
+- [`docs/system-stats.md`](docs/system-stats.md) — How live system metrics are collected and calculated
+- [`docs/widget-scheduling.md`](docs/widget-scheduling.md) — How widgets are timed and aligned to interval boundaries
 
 ## Acknowledgments
 
