@@ -56,18 +56,6 @@ public sealed class ScreenDevice : IDisposable
     }
 
     /// <summary>
-    /// Creates a ScreenDevice by auto-detecting the USB screen via sysfs.
-    /// Throws if the screen is not found.
-    /// </summary>
-    public static ScreenDevice AutoDetect()
-    {
-        var port = DeviceScanner.FindScreen()
-            ?? throw new InvalidOperationException(
-                "Screen not found. Is it connected? Check VID 1a86, PID 5722 with 'lsusb'.");
-        return new ScreenDevice(port);
-    }
-
-    /// <summary>
     /// Opens the connection and performs the HELLO handshake.
     /// Returns the screen size identifier byte.
     /// </summary>

@@ -23,12 +23,6 @@ public sealed class ScreenConnection : IDisposable
 
     public void Open() => _port.Open();
 
-    public void Close()
-    {
-        if (_port.IsOpen)
-            _port.Close();
-    }
-
     public void Write(byte[] data) => _port.Write(data, 0, data.Length);
 
     /// <summary>

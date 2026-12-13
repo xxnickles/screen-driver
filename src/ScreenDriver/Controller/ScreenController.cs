@@ -32,8 +32,6 @@ public sealed class ScreenController : IAsyncDisposable
     /// <summary>Raised after <see cref="State"/> changes, on the thread that changed it.</summary>
     public event Action<ScreenState>? StateChanged;
 
-    public string ActiveTheme => _state.Settings.Theme;
-
     public ScreenController(
         ThemeRegistry registry,
         EventBus bus,

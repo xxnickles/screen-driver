@@ -6,10 +6,11 @@ A .NET 10 driver for the QinHeng Electronics UsbMonitor 3.5" (Revision A protoco
 
 - System monitoring widgets: CPU, GPU, memory, disk, network, clock, date, and background
 - Two built-in themes with hot-swap support — switch themes without reconnecting the device
-- Terminal UI (TUI) with a live scrolling event log and interactive command menu
-  - Press `Esc` to switch from the live log to the command menu
-  - Commands: screen on/off, orientation (portrait, landscape, reverse), theme switching
-  - Press "Back to log" to return to the live view
+- KDE Plasma tray icon showing connected, off or disconnected
+  - Menu: screen on/off, brightness presets, orientation, theme switching, quit
+  - Scroll over the icon to adjust brightness in 5% steps; middle-click toggles the screen
+  - Notifications when the screen connects or disconnects; auto-reconnects when replugged
+- Logs to stdout; Ctrl+C or the tray's Quit turns the screen off and exits
 
 ## Hardware
 
@@ -42,7 +43,7 @@ This grants your user access to all serial devices on the system (`/dev/ttyACM*`
 # Build
 dotnet build
 
-# Run (screen must be connected)
+# Run (waits in the tray until the screen is connected)
 dotnet run --project src/ScreenDriver
 
 # Run with a specific port
@@ -78,9 +79,11 @@ src/ScreenDriver/
 ├── Device/       — Hardware layer (serial connection, device scanner, protocol encoding)
 ├── Rendering/    — SkiaSharp helpers (RGB565 frame conversion, backgrounds)
 ├── Themes/       — Theme definitions and registry
-├── Tui/          — Terminal UI built with Spectre.Console (log panel, command panel)
+├── Tray/         — Tray UI on TrayKit (presenter, menu/tooltip content, brightness scroll)
 ├── Widgets/      — Domain widgets (CPU, GPU, memory, disk, network, clock, date, text)
+├── ConsoleLog.cs
 └── Program.cs
+src/TrayKit/      — KDE tray library (StatusNotifierItem, dbusmenu, notifications over D-Bus)
 ```
 
 ## Documentation

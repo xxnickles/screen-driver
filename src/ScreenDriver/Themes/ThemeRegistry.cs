@@ -33,8 +33,6 @@ public class ThemeRegistry
             ? entry.Factory()
             : throw new ArgumentException($"Theme '{name}' is not present in the available themes.");
 
-    public string[] GetAvailableThemes() => AvailableThemes.Keys.ToArray();
-
     public IEnumerable<string> GetThemesForLayout(ScreenLayoutMode layout) =>
         AvailableThemes.Where(kv => kv.Value.Layout == layout).Select(kv => kv.Key);
 }

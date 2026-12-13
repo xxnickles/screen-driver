@@ -9,7 +9,6 @@
     <!-- Third-party packages -->
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
-    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Tmds.DBus.Generator" Version="0.95.3" />
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
