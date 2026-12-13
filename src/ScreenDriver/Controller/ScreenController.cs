@@ -63,7 +63,7 @@ public sealed class ScreenController : IAsyncDisposable
     public void TurnScreenOn()
     {
         UpdateSettings(s => s with { ScreenOn = true });
-        EnqueueCommand(new TurnOnScreenCommand());
+        EnqueueCommand(new TurnOnScreenCommand(_state.Settings.Brightness));
     }
 
     public void TurnScreenOff()
@@ -299,12 +299,12 @@ public sealed class ScreenController : IAsyncDisposable
         }
     }
 
-    /// <summary>Queues brightness and on/off; must run after the device is assigned so later commands queue behind these.</summary>
+    /// <summary>Queues on/off with brightness; must run after the device is assigned so later commands queue behind these.</summary>
     private void ReapplySettings()
     {
         var settings = _state.Settings;
-        EnqueueCommand(new SetBrightnessCommand(settings.Brightness));
-        // On/off last: untested whether SET_BRIGHTNESS re-enables a backlight that is off.
-        EnqueueCommand(settings.ScreenOn ? new TurnOnScreenCommand() : new TurnOffScreenCommand());
+        EnqueueCommand(settings.ScreenOn
+            ? new TurnOnScreenCommand(settings.Brightness)
+            : new TurnOffScreenCommand());
     }
 }

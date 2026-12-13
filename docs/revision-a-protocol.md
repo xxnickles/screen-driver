@@ -40,8 +40,8 @@ For commands that don't use coordinates (like brightness), the coordinate bytes 
 | RESET | 101 (0x65) | Unused | Resets the display to its power-on state. |
 | CLEAR | 102 (0x66) | Unused | Fills the entire screen with white. |
 | SCREEN_OFF | 108 (0x6C) | Unused | Turns the backlight off. |
-| SCREEN_ON | 109 (0x6D) | Unused | Turns the backlight on. |
-| SET_BRIGHTNESS | 110 (0x6E) | x = brightness level | **Inverted scale:** 0 = maximum brightness, 255 = completely dark. |
+| SCREEN_ON | 109 (0x6D) | Unused | Turns the backlight on **at maximum brightness**, discarding any earlier SET_BRIGHTNESS. Send SET_BRIGHTNESS after it. |
+| SET_BRIGHTNESS | 110 (0x6E) | x = brightness level | **Inverted scale:** 0 = maximum brightness, 255 = completely dark. Leaves an off backlight off. |
 | SET_ORIENTATION | 121 (0x79) | Coordinates zeroed | **16-byte packet** (not 6). Orientation and display dimensions follow in bytes 6–15. See SET_ORIENTATION packet section. |
 | DISPLAY_BITMAP | 197 (0xC5) | (x, y) to (ex, ey) | Defines the rectangle where the following image data will be drawn. |
 

@@ -87,17 +87,18 @@ public record ClearScreenCommand() : NotifiableCommand
 
 
 /// <summary>
-/// Turns the screen on.
+/// Turns the screen on at <paramref name="Brightness"/>; SCREEN_ON alone resets the backlight to full brightness.
 /// </summary>
-public record TurnOnScreenCommand : NotifiableCommand
+public record TurnOnScreenCommand(Brightness Brightness) : NotifiableCommand
 {
     public override void Execute(ScreenDevice device)
     {
         device.ScreenOn();
+        device.SetBrightness(Brightness.ToDeviceLevel());
     }
-    
+
     public override Event Event { get; } = new Info(nameof(ScreenCommandQueue),
-        $"Dispatched command turn on screen");
+        $"Dispatched command turn on screen at {Brightness.Percent}%");
 }
 
 
