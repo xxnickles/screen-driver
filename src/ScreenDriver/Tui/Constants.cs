@@ -10,12 +10,13 @@ internal static class Constants
     internal const string BackCommand = "Back to log";
 
     //Brightness
-    internal static readonly Dictionary<string, byte> BrightnessOptions = new()
+    internal static readonly Dictionary<string, int> BrightnessOptions = new()
     {
-        {"Off", 255},
-        {"Low", 240},
-        {"Dim", 128},
-        {"High", 0},
+        {"100%", 100},
+        {"75%", 75},
+        {"50%", 50},
+        {"25%", 25},
+        {"5%", 5},
     };
     
 }

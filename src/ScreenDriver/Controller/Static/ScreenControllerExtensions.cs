@@ -9,16 +9,7 @@ public static class ScreenControllerExtensions
 {
     extension(ScreenController controller)
     {
-        public void SetBrightness(byte level)
-            => controller.EnqueueCommand(new SetBrightnessCommand(level));
-
         public void FillScreen(byte r, byte g, byte b)
             => controller.EnqueueCommand(new FillScreenCommand(r, g, b));
-
-        public void TurnScreenOff() 
-            => controller.EnqueueCommand(new TurnOffScreenCommand());
-        
-        public void TurnScreenOn()
-            => controller.EnqueueCommand(new TurnOnScreenCommand());
     }
 }

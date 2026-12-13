@@ -1,5 +1,4 @@
 using ScreenDriver.Controller;
-using ScreenDriver.Controller.Static;
 using ScreenDriver.Device;
 using ScreenDriver.Themes;
 using Spectre.Console;

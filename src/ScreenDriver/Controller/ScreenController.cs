@@ -5,6 +5,17 @@ using ScreenDriver.Themes;
 
 namespace ScreenDriver.Controller;
 
+/// <summary>Screen state as last requested; <see cref="Port"/> is null while disconnected.</summary>
+public sealed record ScreenState(
+    string? Port,
+    bool ScreenOn,
+    int BrightnessPercent,
+    ScreenOrientation Orientation,
+    string Theme)
+{
+    public bool IsConnected => Port is not null;
+}
+
 /// <summary>
 /// Top-level coordinator that owns device lifecycle, command queue, and widget scheduling.
 /// Handles disconnect detection (via queue event) and auto-reconnect via DeviceScanner.
@@ -12,6 +23,9 @@ namespace ScreenDriver.Controller;
 /// </summary>
 public sealed class ScreenController : IAsyncDisposable
 {
+    public const int MinBrightnessPercent = 5;
+    public const int MaxBrightnessPercent = 100;
+
     private static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(5);
 
     private readonly string? _fixedPort;
@@ -22,11 +36,16 @@ public sealed class ScreenController : IAsyncDisposable
     private CancellationTokenSource? _cts;
     private ScreenDevice? _device;
     private volatile bool _reconnecting;
-    private string _activeTheme;
-    private ScreenOrientation _activeOrientation;
+    private readonly Lock _stateLock = new();
+    private volatile ScreenState _state;
     private readonly Dictionary<ScreenLayoutMode, string> _lastThemePerLayout = new();
 
-    public string ActiveTheme => _activeTheme;
+    public ScreenState State => _state;
+
+    /// <summary>Raised after <see cref="State"/> changes, on the thread that changed it.</summary>
+    public event Action<ScreenState>? StateChanged;
+
+    public string ActiveTheme => _state.Theme;
 
     public ScreenController(
         ThemeRegistry registry,
@@ -36,15 +55,16 @@ public sealed class ScreenController : IAsyncDisposable
     {
         _fixedPort = port;
         _registry = registry;
-        _activeOrientation = startLayout is ScreenLayoutMode.Landscape
+        var orientation = startLayout is ScreenLayoutMode.Landscape
             ? ScreenOrientation.Landscape
             : ScreenOrientation.Portrait;
-        _activeTheme = registry.GetPreferredTheme(startLayout);
-        _lastThemePerLayout[startLayout] = _activeTheme;
+        var theme = registry.GetPreferredTheme(startLayout);
+        _state = new ScreenState(null, true, MaxBrightnessPercent, orientation, theme);
+        _lastThemePerLayout[startLayout] = theme;
         _bus = bus;
         _commandQueue = new ScreenCommandQueue(() => _device, bus);
         _commandQueue.Disconnected += OnDisconnect;
-        _scheduler = CreateScheduler(registry.Build(_activeTheme));
+        _scheduler = CreateScheduler(registry.Build(theme));
     }
 
     /// <summary>
@@ -53,6 +73,32 @@ public sealed class ScreenController : IAsyncDisposable
     /// </summary>
     public void EnqueueCommand(ScreenCommand command) => _commandQueue.Enqueue(command);
 
+    /// <summary>Sets brightness in percent, clamped to 5–100.</summary>
+    public void SetBrightness(int percent)
+    {
+        var clamped = Math.Clamp(percent, MinBrightnessPercent, MaxBrightnessPercent);
+        UpdateState(s => s with { BrightnessPercent = clamped });
+        EnqueueCommand(new SetBrightnessCommand(ToBrightnessLevel(clamped)));
+    }
+
+    public void TurnScreenOn()
+    {
+        UpdateState(s => s with { ScreenOn = true });
+        EnqueueCommand(new TurnOnScreenCommand());
+    }
+
+    public void TurnScreenOff()
+    {
+        UpdateState(s => s with { ScreenOn = false });
+        EnqueueCommand(new TurnOffScreenCommand());
+    }
+
+    /// <summary>Maps percent (clamped to 5–100) to the device's inverted level: 0 = brightest, 255 = dark.</summary>
+    public static byte ToBrightnessLevel(int percent)
+    {
+        var clamped = Math.Clamp(percent, MinBrightnessPercent, MaxBrightnessPercent);
+        return (byte)Math.Round((100 - clamped) * 255 / 100.0, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>
     /// Connects to the screen (polling if not found), initializes, and starts
@@ -109,7 +155,7 @@ public sealed class ScreenController : IAsyncDisposable
     {
         if (_cts is null) return;
 
-        if (orientation == _activeOrientation)
+        if (orientation == _state.Orientation)
         {
             _bus.Publish(new Info("Controller", $"Already in {orientation} orientation."));
             return;
@@ -118,8 +164,8 @@ public sealed class ScreenController : IAsyncDisposable
         var layout = ScreenDevice.LayoutModeFor(orientation);
 
         // Remember current theme for the current layout before switching
-        var currentLayout = ScreenDevice.LayoutModeFor(_activeOrientation);
-        _lastThemePerLayout[currentLayout] = _activeTheme;
+        var currentLayout = ScreenDevice.LayoutModeFor(_state.Orientation);
+        _lastThemePerLayout[currentLayout] = _state.Theme;
 
         // Pick theme for the target layout: last-used > preferred
         var targetTheme = _lastThemePerLayout.TryGetValue(layout, out var last)
@@ -131,11 +177,10 @@ public sealed class ScreenController : IAsyncDisposable
         EnqueueCommand(new ClearScreenCommand());
         EnqueueCommand(new SetOrientationCommand(orientation));
 
-        _activeTheme = targetTheme;
         _lastThemePerLayout[layout] = targetTheme;
         _scheduler = CreateScheduler(_registry.Build(targetTheme));
         _scheduler.Start(_cts.Token);
-        _activeOrientation = orientation;
+        UpdateState(s => s with { Orientation = orientation, Theme = targetTheme });
 
         _bus.Publish(new Info("Controller", $"Orientation changed to {orientation}, theme: '{targetTheme}'."));
     }
@@ -164,10 +209,24 @@ public sealed class ScreenController : IAsyncDisposable
         EnqueueCommand(new FillScreenCommand(0, 0, 0));
         _scheduler = CreateScheduler(theme);
         _scheduler.Start(_cts.Token);
-        _activeTheme = name;
-        _lastThemePerLayout[ScreenDevice.LayoutModeFor(_activeOrientation)] = name;
+        _lastThemePerLayout[ScreenDevice.LayoutModeFor(_state.Orientation)] = name;
+        UpdateState(s => s with { Theme = name });
 
         _bus.Publish(new Info("Controller", $"Theme switched to '{name}'."));
+    }
+
+    private void UpdateState(Func<ScreenState, ScreenState> change)
+    {
+        ScreenState next;
+        lock (_stateLock)
+        {
+            var current = _state;
+            next = change(current);
+            if (next == current) return;
+            _state = next;
+        }
+
+        StateChanged?.Invoke(next);
     }
 
     private WidgetScheduler CreateScheduler(Theme theme)
@@ -196,10 +255,11 @@ public sealed class ScreenController : IAsyncDisposable
                     _bus.Publish(new Info("Controller", $"Screen connected on {port} (size ID: 0x{sizeId:X2})"));
 
                     device.SetBrightness(0);
-                    device.SetOrientation(_activeOrientation);
+                    device.SetOrientation(_state.Orientation);
                     device.FillScreen(0, 0, 0);
 
                     _device = device;
+                    UpdateState(s => s with { Port = port });
                     // Success! Stop polling and return
                     return;
                 }
@@ -232,6 +292,7 @@ public sealed class ScreenController : IAsyncDisposable
         }
 
         _device = null;
+        UpdateState(s => s with { Port = null });
 
         // Fire-and-forget reconnect loop
         _ = Reconnect(_cts?.Token ?? CancellationToken.None);
