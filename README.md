@@ -11,6 +11,7 @@ A .NET 11 driver for the QinHeng Electronics UsbMonitor 3.5" (Revision A protoco
   - Scroll over the icon to adjust brightness in 5% steps; middle-click toggles the screen
   - Notifications when the screen connects or disconnects; auto-reconnects when replugged
 - Starts without the screen and connects when it appears; brightness and on/off are restored after a reconnect
+- Remembers brightness, orientation and theme between runs in `$XDG_STATE_HOME/screendriver/state.json` (default `~/.local/state/`); the screen always starts on
 - Logs to stdout; Quit, Ctrl+C, SIGTERM or closing the terminal turns the screen off and exits
 - Single instance per user (lock file in `$XDG_RUNTIME_DIR`)
 

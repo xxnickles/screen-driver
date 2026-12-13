@@ -59,11 +59,9 @@ using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
 using var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
 
-await using var controller = new ScreenController(
-    registry,
-    bus,
-    ScreenLayoutMode.Landscape,
-    port);
+var settingsStore = new SettingsStore(SettingsStore.DefaultPath(), bus);
+await using var controller = new ScreenController(registry, bus, settingsStore.Load(registry), port);
+controller.StateChanged += state => settingsStore.Save(state.Settings);
 
 TrayIcon? tray = null;
 TrayPresenter? presenter = null;

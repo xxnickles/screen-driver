@@ -35,23 +35,17 @@ public sealed class ScreenController : IAsyncDisposable
     public ScreenController(
         ThemeRegistry registry,
         EventBus bus,
-        ScreenLayoutMode startLayout = ScreenLayoutMode.Landscape,
+        ScreenSettings settings,
         string? port = null)
     {
         _fixedPort = port;
         _registry = registry;
-        var orientation = startLayout is ScreenLayoutMode.Landscape
-            ? ScreenOrientation.Landscape
-            : ScreenOrientation.Portrait;
-        var theme = registry.GetPreferredTheme(startLayout);
-        _state = new ScreenState(
-            new Disconnected(),
-            new ScreenSettings(ScreenOn: true, Brightness.Full, orientation, theme));
-        _lastThemePerLayout[startLayout] = theme;
+        _state = new ScreenState(new Disconnected(), settings);
+        _lastThemePerLayout[ScreenDevice.LayoutModeFor(settings.Orientation)] = settings.Theme;
         _bus = bus;
         _commandQueue = new ScreenCommandQueue(() => _device, bus);
         _commandQueue.Disconnected += OnDisconnect;
-        _scheduler = CreateScheduler(registry.Build(theme));
+        _scheduler = CreateScheduler(registry.Build(settings.Theme));
     }
 
     /// <summary>
