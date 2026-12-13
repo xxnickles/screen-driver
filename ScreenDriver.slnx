@@ -4,6 +4,7 @@
     <Project Path="src/TrayKit/TrayKit.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ScreenDriver.Tests/ScreenDriver.Tests.csproj" />
     <Project Path="tests/TrayKit.Tests/TrayKit.Tests.csproj" />
   </Folder>
   <Folder Name="/SolutionItems/">
