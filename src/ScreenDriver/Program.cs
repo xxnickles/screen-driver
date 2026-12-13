@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using ScreenDriver;
 using ScreenDriver.Controller;
@@ -6,6 +7,14 @@ using ScreenDriver.Device;
 using ScreenDriver.Themes;
 using ScreenDriver.Tray;
 using TrayKit;
+
+var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+    ?? "unknown";
+if (args is ["--version"])
+{
+    Console.WriteLine($"ScreenDriver {version}");
+    return;
+}
 
 // Per-user runtime dir (mode 0700): in a shared /tmp another user could pre-create the file and block startup.
 var lockDir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtimeDir
@@ -47,6 +56,7 @@ var registry = new ThemeRegistry(
 
 var bus = new EventBus();
 var log = ConsoleLog.RunAsync(bus);
+bus.Publish(new Info("Program", $"ScreenDriver {version} starting."));
 
 using var shutdown = new CancellationTokenSource();
 void OnSignal(PosixSignalContext context)

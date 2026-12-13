@@ -55,6 +55,9 @@ dotnet run --project src/ScreenDriver
 # Run with a specific port
 dotnet run --project src/ScreenDriver -- /dev/ttyACM1
 
+# Print the version and exit
+dotnet run --project src/ScreenDriver -- --version
+
 # Test
 dotnet test
 
