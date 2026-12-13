@@ -2,13 +2,13 @@ using ScreenDriver.Device;
 
 namespace ScreenDriver.Controller;
 
-public sealed record ScreenState(ScreenConnection Connection, ScreenSettings Settings);
+public sealed record ScreenState(ConnectionState Connection, ScreenSettings Settings);
 
-public closed record ScreenConnection;
+public closed record ConnectionState;
 
-public sealed record Connected(string Port) : ScreenConnection;
+public sealed record Connected(string Port) : ConnectionState;
 
-public sealed record Disconnected : ScreenConnection;
+public sealed record Disconnected : ConnectionState;
 
 /// <summary>Requested screen settings; re-applied to the device on every connect.</summary>
 public sealed record ScreenSettings(
