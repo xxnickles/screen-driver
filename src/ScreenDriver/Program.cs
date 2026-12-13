@@ -1,10 +1,17 @@
+using System.Runtime.InteropServices;
+using ScreenDriver;
 using ScreenDriver.Controller;
 using ScreenDriver.Controller.Events;
 using ScreenDriver.Device;
 using ScreenDriver.Themes;
-using ScreenDriver.Tui;
+using ScreenDriver.Tray;
+using TrayKit;
 
-const string lockPath = "/tmp/screendriver.lock";
+// Per-user runtime dir (mode 0700): in a shared /tmp another user could pre-create the file and block startup.
+var lockDir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtimeDir
+    ? runtimeDir
+    : Path.GetTempPath();
+var lockPath = Path.Combine(lockDir, "screendriver.lock");
 FileStream lockFile;
 try
 {
@@ -13,6 +20,11 @@ try
 catch (IOException)
 {
     Console.Error.WriteLine("ScreenDriver is already running.");
+    return;
+}
+catch (UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Cannot open the lock file {lockPath}.");
     return;
 }
 
@@ -34,23 +46,55 @@ var registry = new ThemeRegistry(
     });
 
 var bus = new EventBus();
+var log = ConsoleLog.RunAsync(bus);
+
+using var shutdown = new CancellationTokenSource();
+void OnSignal(PosixSignalContext context)
+{
+    context.Cancel = true;
+    shutdown.Cancel();
+}
+// SIGHUP: a closed terminal must still turn the screen off.
+using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+using var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
 
 await using var controller = new ScreenController(
-    registry, 
+    registry,
     bus,
-    ScreenLayoutMode.Landscape, 
+    ScreenLayoutMode.Landscape,
     port);
 
-using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
+TrayIcon? tray = null;
+TrayPresenter? presenter = null;
+try
 {
-    e.Cancel = true;
-    cts.Cancel();
-};
+    tray = await TrayIcon.StartAsync(TrayContent.OptionsFor(controller.State), shutdown.Token);
+    presenter = new TrayPresenter(tray, controller, registry, bus, TimeProvider.System);
+}
+catch (Exception ex)
+{
+    bus.Publish(new Error("Program", ex));
+    if (tray is not null)
+        await tray.DisposeAsync();
+    tray = null;
+}
 
-controller.Start(cts.Token);
+controller.Start(shutdown.Token);
+bus.Publish(new Info("Program", tray is null
+    ? "Running without a tray icon; Ctrl+C to quit."
+    : "Running in the tray; Quit from its menu or Ctrl+C."));
 
-await ScreenDriverApp.Run(controller, registry, bus, cts.Token);
+var signalled = Task.Delay(Timeout.Infinite, shutdown.Token);
+Task[] stopWhen = presenter is null ? [signalled] : [signalled, presenter.QuitRequested];
+await Task.WhenAny(stopWhen);
 
+bus.Publish(new Info("Program", "Shutting down."));
+if (presenter is not null)
+    await presenter.DisposeAsync();
+if (tray is not null)
+    await tray.DisposeAsync();
 await controller.Stop();
-// release lock file
+
+bus.Complete();
+await log;

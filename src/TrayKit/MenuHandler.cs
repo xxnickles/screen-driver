@@ -11,8 +11,7 @@ internal sealed class MenuHandler(DBusConnection connection)
     public const string MenuPath = "/MenuBar";
 
     private readonly Lock _gate = new();
-    private MenuLayout _layout = MenuLayout.Build([]);
-    private uint _revision = 1;
+    private MenuGeneration _current = MenuGeneration.First(MenuLayout.Build([]));
 
     /// <summary>Replaces the menu; emits LayoutUpdated only when the host would render something different.</summary>
     public void SetMenu(IReadOnlyList<MenuEntry> menu)
@@ -21,12 +20,15 @@ internal sealed class MenuHandler(DBusConnection connection)
         uint revision;
         lock (_gate)
         {
-            var changed = !layout.LooksLike(_layout);
-            // Swapped even when unchanged: clicks must reach the newest OnClick handlers.
-            _layout = layout;
-            if (!changed)
+            // Swapped even when unchanged (same ids): clicks must reach the newest OnClick handlers.
+            if (layout.LooksLike(_current.Layout))
+            {
+                _current = _current with { Layout = layout };
                 return;
-            revision = ++_revision;
+            }
+
+            _current = _current.Next(layout);
+            revision = _current.Revision;
         }
 
         Connection.EmitLayoutUpdated(Path, revision, MenuLayout.RootId);
@@ -55,24 +57,30 @@ internal sealed class MenuHandler(DBusConnection connection)
     public ValueTask<(uint Revision, (int, Dictionary<string, VariantValue>, VariantValue[]) Layout)> GetLayoutAsync(
         int parentId, int recursionDepth, string[] propertyNames)
     {
-        var (layout, revision) = Snapshot();
-        return new((revision,
-            (parentId, Properties(layout, parentId, propertyNames), Children(layout, parentId, recursionDepth, propertyNames))));
+        var current = Current();
+        if (current.FromWire(parentId) is not { } id)
+            return new((current.Revision, (parentId, [], [])));
+
+        return new((current.Revision,
+            (parentId, Properties(current.Layout, id, propertyNames), Children(current, id, recursionDepth, propertyNames))));
     }
 
     public ValueTask<(int, Dictionary<string, VariantValue>)[]> GetGroupPropertiesAsync(int[] ids, string[] propertyNames)
     {
-        var (layout, _) = Snapshot();
+        var current = Current();
         return new(ids
-            .Where(id => layout.NodeAt(id) is not null)
-            .Select(id => (id, Properties(layout, id, propertyNames)))
+            .Select(wireId => (WireId: wireId, Id: current.FromWire(wireId)))
+            .Where(x => x.Id is not null)
+            .Select(x => (x.WireId, Properties(current.Layout, x.Id!.Value, propertyNames)))
             .ToArray());
     }
 
     public ValueTask<VariantValue> GetPropertyAsync(int id, string name)
     {
-        var (layout, _) = Snapshot();
-        if (layout.NodeAt(id) is { } node && Describe(node).TryGetValue(name, out var value))
+        var current = Current();
+        if (current.FromWire(id) is { } layoutId
+            && current.Layout.NodeAt(layoutId) is { } node
+            && Describe(node).TryGetValue(name, out var value))
             return new(value);
         throw new DBusErrorReplyException("org.freedesktop.DBus.Error.InvalidArgs", $"No property '{name}' on menu item {id}.");
     }
@@ -94,17 +102,20 @@ internal sealed class MenuHandler(DBusConnection connection)
 
     public ValueTask<(int[] UpdatesNeeded, int[] IdErrors)> AboutToShowGroupAsync(int[] ids) => new(([], []));
 
-    private (MenuLayout Layout, uint Revision) Snapshot()
+    private MenuGeneration Current()
     {
         lock (_gate)
-            return (_layout, _revision);
+            return _current;
     }
 
-    private void OnEvent(int id, string eventId)
+    // A click on an id from an earlier menu finds no handler: it never runs the item now at that position.
+    private void OnEvent(int wireId, string eventId)
     {
         if (eventId != "clicked")
             return;
-        Snapshot().Layout.HandlerAt(id)?.Invoke();
+        var current = Current();
+        if (current.FromWire(wireId) is { } id)
+            current.Layout.HandlerAt(id)?.Invoke();
     }
 
     private static Dictionary<string, VariantValue> Properties(MenuLayout layout, int id, string[] names)
@@ -115,8 +126,9 @@ internal sealed class MenuHandler(DBusConnection connection)
         return names.Length == 0 ? all : all.Where(p => names.Contains(p.Key)).ToDictionary();
     }
 
-    private static VariantValue[] Children(MenuLayout layout, int id, int depth, string[] names)
+    private static VariantValue[] Children(MenuGeneration current, int id, int depth, string[] names)
     {
+        var layout = current.Layout;
         var ids = layout.ChildrenOf(id);
         if (depth == 0 || ids.IsEmpty)
             return [];
@@ -126,9 +138,9 @@ internal sealed class MenuHandler(DBusConnection connection)
         for (var i = 0; i < ids.Length; i++)
         {
             children[i] = VariantValue.Struct(
-                VariantValue.Int32(ids[i]),
+                VariantValue.Int32(current.ToWire(ids[i])),
                 new Dict<string, VariantValue>(Properties(layout, ids[i], names)).AsVariantValue(),
-                VariantValue.ArrayOfVariant(Children(layout, ids[i], childDepth, names)));
+                VariantValue.ArrayOfVariant(Children(current, ids[i], childDepth, names)));
         }
 
         return children;

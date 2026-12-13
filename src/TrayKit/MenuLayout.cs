@@ -10,6 +10,28 @@ internal sealed record SubMenuNode(string Label) : MenuNode;
 internal sealed record SeparatorNode : MenuNode;
 
 /// <summary>A menu flattened to dbusmenu ids: 0 is the root and entries take ids depth-first from 1, so identical menus get identical ids.</summary>
+/// <summary>
+/// A layout as served over D-Bus. Each menu change shifts item ids past every earlier id:
+/// the host updates a reused id in place (never its type, toggle-type or submenu items), so a reused id renders stale.
+/// </summary>
+internal sealed record MenuGeneration(MenuLayout Layout, int Offset, uint Revision)
+{
+    public static MenuGeneration First(MenuLayout layout) => new(layout, 0, 1);
+
+    public MenuGeneration Next(MenuLayout layout) => new(layout, Offset + Layout.Count, Revision + 1);
+
+    public int ToWire(int id) => id == MenuLayout.RootId ? id : id + Offset;
+
+    /// <summary>Null for ids this generation doesn't serve, including every earlier generation's.</summary>
+    public int? FromWire(int wireId)
+    {
+        if (wireId == MenuLayout.RootId)
+            return MenuLayout.RootId;
+        var id = (long)wireId - Offset;
+        return id > MenuLayout.RootId && id < Layout.Count ? (int)id : null;
+    }
+}
+
 internal sealed class MenuLayout
 {
     public const int RootId = 0;
@@ -33,6 +55,9 @@ internal sealed class MenuLayout
         children[RootId] = AddEntries(menu, nodes, children, handlers);
         return new MenuLayout([.. nodes], [.. children], handlers);
     }
+
+    /// <summary>Node count including the root; ids run from 0 to Count − 1.</summary>
+    public int Count => _nodes.Length;
 
     public MenuNode? NodeAt(int id) => id >= 0 && id < _nodes.Length ? _nodes[id] : null;
 
