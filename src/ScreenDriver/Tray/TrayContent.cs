@@ -72,7 +72,10 @@ public static class TrayContent
         return
         [
             new MenuTitle(title),
-            new CheckItem("Screen on", settings.ScreenOn, () => dispatch(new ToggleScreen()), enabled),
+            new MenuItem(
+                settings.ScreenOn ? "Turn screen off" : "Turn screen on",
+                () => dispatch(new ToggleScreen()),
+                enabled),
             new SubMenu("Brightness",
             [
                 .. BrightnessPresets.Select(percent => new CheckItem(

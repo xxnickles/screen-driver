@@ -115,6 +115,7 @@ public class TrayContentTests
         var menu = BuildMenu(CreateState(connected: false));
 
         Assert.All(CheckItems(menu), item => Assert.False(item.Enabled, item.Label));
+        Assert.False(Assert.IsType<MenuItem>(menu[1]).Enabled);
         Assert.True(Quit(menu).Enabled);
     }
 
@@ -124,16 +125,23 @@ public class TrayContentTests
         var menu = BuildMenu(CreateState());
 
         Assert.All(CheckItems(menu), item => Assert.True(item.Enabled, item.Label));
+        Assert.True(Assert.IsType<MenuItem>(menu[1]).Enabled);
     }
 
     [Fact]
-    public void Should_Check_Screen_On_When_Screen_Is_On()
+    public void Should_Offer_Turn_Off_When_Screen_Is_On()
     {
         var menu = BuildMenu(CreateState(screenOn: true));
 
-        var screenOn = Assert.IsType<CheckItem>(menu[1]);
-        Assert.Equal("Screen on", screenOn.Label);
-        Assert.True(screenOn.Checked);
+        Assert.Equal("Turn screen off", Assert.IsType<MenuItem>(menu[1]).Label);
+    }
+
+    [Fact]
+    public void Should_Offer_Turn_On_When_Screen_Is_Off()
+    {
+        var menu = BuildMenu(CreateState(screenOn: false));
+
+        Assert.Equal("Turn screen on", Assert.IsType<MenuItem>(menu[1]).Label);
     }
 
     [Fact]
@@ -189,7 +197,7 @@ public class TrayContentTests
         var dispatched = new List<TrayAction>();
         var menu = BuildMenu(CreateState(), dispatched.Add);
 
-        Assert.IsType<CheckItem>(menu[1]).OnClick();
+        Assert.IsType<MenuItem>(menu[1]).OnClick();
 
         Assert.Equal([new ToggleScreen()], dispatched);
     }
