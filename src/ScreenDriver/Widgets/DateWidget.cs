@@ -16,7 +16,7 @@ public record DateWidget : ScheduledWidget
         ScreenBackground background,
         SKTypeface typeface,
         float fontSize,
-        SKColor color) : base(zone, TimeSpan.FromDays(1))
+        SKColor color) : base(zone, TimeSpan.FromMinutes(1)) // Delays can miss midnight (early wake, suspend)
     {
         _typeface = typeface;
         _fontSize = fontSize;
