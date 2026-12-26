@@ -486,3 +486,7 @@ $RECYCLE.BIN/
 CLAUDE.md
 turing-smart-screen-python/
 .idea/
+# Agent setup, kept in its own private repo
+/.agents/
+/AGENTS.md
+/skills-lock.json
